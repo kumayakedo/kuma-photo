@@ -1,5 +1,6 @@
-const CACHE='kuma-photo-v2';
-const FILES=['./','./index.html','./style.css?v=2','./app.js?v=2','./scenes.js?v=2','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+const CACHE='kuma-photo-v3';
+const FILES=['./','./index.html','./style.css?v=3','./app.js?v=3','./scenes.js?v=3','./smart.js?v=3','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const base=new URL('./',self.location.href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,base),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kuma-photo-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;e.respondWith(fetch(e.request).then(async r=>{if(r.ok){try{const c=await caches.open(CACHE);await c.put(e.request,r.clone())}catch{}}return r}).catch(async()=>await caches.match(e.request)||(e.request.mode==='navigate'?await caches.match('./index.html'):Response.error())||Response.error()))});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;const isAsset=u.pathname.startsWith(new URL('ai-assets/',base).pathname);e.respondWith((async()=>{const c=await caches.open(CACHE);if(isAsset){const hit=await c.match(e.request);if(hit)return hit}try{const r=await fetch(e.request);if(r.ok){try{await c.put(e.request,r.clone())}catch{}}return r}catch{return await c.match(e.request)||(e.request.mode==='navigate'?await c.match('./index.html'):undefined)||Response.error()}})())});
