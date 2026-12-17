@@ -18,7 +18,7 @@ function poseAdvice(poses,target){
  if(head<top-.09)return ['カメラを少し上へ向け、頭上の余白を作って',false];
  if(head>top+.09)return ['カメラを少し下へ向け、頭を目印へ',false];
  if(foot!==null&&foot<bottom-.10)return ['足先をもう少し画面下の目印へ',false];
- return ['いい位置！ 髪・服・表情を確認して撮ろう',true];
+ return ['いい位置！ 表情を確認してシャッターを押そう',true];
 }
 let aiOn=false, aiLoading=false, detector=null, aiGeneration=0, aiTimer=null, aiLast='',aiCandidate='',aiVotes=0,aiScene='',aiVideoTime=-1;
 const aiCanvas=document.createElement('canvas');aiCanvas.width=240;aiCanvas.height=320;const aiContext=aiCanvas.getContext('2d');

@@ -1,5 +1,5 @@
-const CACHE='kuma-photo-v4';
-const FILES=['./','./index.html','./style.css?v=4','./app.js?v=4','./scenes.js?v=4','./smart.js?v=4','./framing.js?v=4','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='kuma-photo-v5-release1';
+const FILES=['./','./index.html','./style.css?v=5','./app.js?v=5','./scenes.js?v=5','./smart.js?v=5','./framing.js?v=5','./guide-modes.js?v=5','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const base=new URL('./',self.location.href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,base),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kuma-photo-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
