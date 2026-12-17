@@ -21,7 +21,6 @@ for(const b of guideButtons)b.onclick=()=>chooseMode(b.dataset.guideMode);
 const selectWithSensors=selectScene;selectScene=function(sc){guideMode='both';selectWithSensors(sc);if(sc)$('sceneQuick').textContent=sc.steps[0][0]+' / '+sc.steps[1][0];$('voiceCamera').textContent=sc?'声かけ：'+sc.voice:'';updateGuideMode()};
 const voiceCamera=document.createElement('small');voiceCamera.id='voiceCamera';$('sceneAngle').after(voiceCamera);
 $('showCustom').onclick=()=>{if(guideIndex===guides.indexOf(custom)){if(activeScene)chooseMode(guideMode);else{guideIndex=0;drawing=false;firstPoint=null;view.classList.remove('drawing');$('customGuide').textContent='自作ガイド（線を追加）';refreshGuide()}}else{guideIndex=guides.indexOf(custom);drawing=false;firstPoint=null;view.classList.remove('drawing');$('customGuide').textContent='自作ガイド（線を追加）';refreshGuide()}};
-$('filterQuick').onclick=()=>{$('advanced').open=true;document.querySelector('[data-tab="filters"]').click();$('filters').scrollIntoView({block:'nearest',behavior:'smooth'})};
 // Do not give scene-specific AI instructions while a custom composition is selected.
 const oldPoseAdvice=poseAdvice;poseAdvice=function(poses,target){if(activeScene&&guideIndex===guides.indexOf(custom))return ['自作ガイドを目安に撮影してね（シーンAIの位置判定は休止中）',false];return oldPoseAdvice(poses,target)};
 updateGuideMode();

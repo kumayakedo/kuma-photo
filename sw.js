@@ -1,5 +1,5 @@
-const CACHE='kuma-photo-v7-release1-2';
-const FILES=['./','./index.html','./style.css?v=7','./app.js?v=7','./scenes.js?v=7','./smart.js?v=7','./framing.js?v=7','./guide-modes.js?v=7','./camera-layout.js?v=7','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='kuma-photo-v8-release1-3';
+const FILES=['./','./index.html','./style.css?v=8','./app.js?v=8','./scenes.js?v=8','./smart.js?v=8','./framing.js?v=8','./guide-modes.js?v=8','./camera-layout.js?v=8','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const base=new URL('./',self.location.href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,base),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kuma-photo-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

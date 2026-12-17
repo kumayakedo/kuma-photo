@@ -1,7 +1,7 @@
 'use strict';
 // Keep a stable camera viewport: the stage gets all space left after essential controls.
 const cameraPage=$('cameraPage'),stage=$('frameStage');
-const sceneDialog=$('sceneDialog'),settingsDialog=$('settingsDialog'),zoomDialog=$('zoomDialog');
+const sceneDialog=$('sceneDialog'),settingsDialog=$('settingsDialog'),filterDialog=$('filterDialog'),zoomDialog=$('zoomDialog');
 function closeSheet(d){if(d.open)d.close()}
 function openSheet(d){if(!d.open)d.showModal()}
 let statusTimer=null;
@@ -10,16 +10,17 @@ const statusOriginal=status;status=function(s){statusOriginal(s);const normal=/^
 const previousSelect=selectScene;selectScene=function(sc){previousSelect(sc);syncCoach()};
 const beforeMode=setMode;setMode=function(s){beforeMode(s);if(s!==video)$('levelOverlay').hidden=true;syncCoach()};
 const beforeRefresh=refreshGuide;refreshGuide=function(){beforeRefresh();syncCoach()};
-$('sceneInfo').onclick=()=>{if(drawing){$('customGuide').click();syncCoach();return}if(activeScene)openSheet(sceneDialog);else openSettings('ref')};
+$('sceneInfo').onclick=()=>{if(drawing){$('customGuide').click();syncCoach();return}if(activeScene)openSheet(sceneDialog);else openSettings()};
 $('closeScene').onclick=()=>closeSheet(sceneDialog);
 const sceneReviewHandler=$('sceneReview').onclick;$('sceneReview').onclick=()=>{closeSheet(sceneDialog);sceneReviewHandler()};
 const sceneExampleHandler=$('sceneExample').onclick;$('sceneExample').onclick=()=>{closeSheet(sceneDialog);return sceneExampleHandler()};
-function openSettings(tab){$('advanced').open=true;$('settingsTitle').textContent=tab==='filters'?'フィルター':'詳細設定';if(tab)document.querySelector('[data-tab="'+tab+'"]').click();openSheet(settingsDialog)}
-$('settingsQuick').onclick=()=>openSettings();$('filterQuick').onclick=()=>openSettings('filters');$('closeSettings').onclick=()=>closeSheet(settingsDialog);
+function openSettings(){closeSheet(filterDialog);openSheet(settingsDialog)}
+function openFilters(){closeSheet(settingsDialog);document.querySelector('[data-tab="filters"]').click();openSheet(filterDialog)}
+$('settingsQuick').onclick=openSettings;$('filterQuick').onclick=openFilters;$('closeSettings').onclick=()=>closeSheet(settingsDialog);$('closeFilter').onclick=()=>closeSheet(filterDialog);
 for(const id of ['customGuide','showCustom','import','backCamera','help']){const el=$(id),prior=el.onclick;el.onclick=(...args)=>{closeSheet(settingsDialog);const ret=prior?.(...args);syncCoach();return ret}}
 $('zoomMore').onclick=()=>openSheet(zoomDialog);$('closeZoom').onclick=()=>closeSheet(zoomDialog);
 // Auto-close the transient sheets when navigating away, without altering framing.
-const showPageBefore=showPage;showPage=function(page){if(page!=='cameraPage'){stopLevel();closeSheet(sceneDialog);closeSheet(settingsDialog);closeSheet(zoomDialog)}showPageBefore(page);if(page==='cameraPage'){syncCoach();startLevel();requestAnimationFrame(layout)}};
+const showPageBefore=showPage;showPage=function(page){if(page!=='cameraPage'){stopLevel();closeSheet(sceneDialog);closeSheet(settingsDialog);closeSheet(filterDialog);closeSheet(zoomDialog)}showPageBefore(page);if(page==='cameraPage'){syncCoach();startLevel();requestAnimationFrame(layout)}};
 if('ResizeObserver' in window)new ResizeObserver(()=>{if(!cameraPage.hidden)layout()}).observe(stage);
 window.visualViewport?.addEventListener('resize',()=>{if(!cameraPage.hidden)layout()});
 syncCoach();
