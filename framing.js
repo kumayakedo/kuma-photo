@@ -27,7 +27,7 @@ function zoomDetails(){
  if(!source){zoomNote.textContent='カメラ起動後に倍率を調整できます。';lowQuality=false;return}
  const c=crop(source,aspect,digitalZoom),[w,h]=c?outputSize(c):[0,0],isLow=!!(w&&h&&(Math.min(w,h)<720||w*h<850000));
  const lens=source!==video?'写真の切り抜き倍率。':zoomFailed?'倍率の変更に失敗しました。カメラを起動し直すと戻せます。':zoomCaps?'対応する範囲はカメラ制御、残りはデジタル拡大。':'カメラ制御倍率は非対応。1倍以上はデジタル拡大。';
- const size=w&&h?' ／ 保存目安 '+w+'×'+h+' px':'';
+ const size=w&&h?' ／ '+(source===video?'映像基準の保存目安 ':'保存目安 ')+w+'×'+h+' px':'';
  zoomNote.textContent=lens+size+(isLow?' ／ 画質低下に注意':'');
  if(isLow&&!lowQuality&&source===video&&shownZoom>1&&!cameraPending)status('拡大すると画質が落ちます。倍率を下げるときれいに撮れます。');
  lowQuality=isLow;
