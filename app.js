@@ -24,29 +24,25 @@ function status(s){$('status').textContent=s}function button(text,fn,selected=fa
 function artFor(item){return item===custom?customLines.map(a=>L(...a)).join(''):item.art}function svgArt(art){return `<g stroke="#fff" stroke-width="1.25" fill="none" stroke-linecap="round" stroke-linejoin="round">${art}</g>`}function refreshGuide(){const item=guides[guideIndex];$('guide').innerHTML=svgArt(artFor(item))+(firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="1.8" fill="#e4d5a0"/>`:'');$('guideLabel').textContent=item.name;$('guideLabel').hidden=item.name==='なし';$('tip').textContent=item.tip;}
 function renderGuides(){const cats=$('categories');cats.replaceChildren(...[...new Set(guides.filter(a=>a.cat!=='撮影シーン').map(a=>a.cat))].map(c=>button(c,()=>{category=c;renderGuides()},c===category)));const list=$('guideList');list.replaceChildren();guides.forEach((item,i)=>{if(item.cat!==category)return;const b=button('',()=>{guideIndex=i;drawing=false;firstPoint=null;view.classList.remove('drawing');refreshGuide();renderGuides()},i===guideIndex);b.innerHTML=`<svg class="tile-art" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 75 L30 35 L51 63 L72 22 L100 70 V100 H0Z" fill="#718075"/>${item.cat==='撮影シーン'?artFor(item):svgArt(artFor(item))}</svg>`;const label=document.createElement('span');label.textContent=item.name;b.append(label);list.append(b)});refreshGuide()}
 function coefficients(f=filters[filterIndex],s=Number($('strength').value)/100,adj=adjustments){return f.slice(1).map((v,i)=>v*s+adj[i])}
-function colorize(c,w,h,params){if(params.every(v=>v===0))return;const [br,sa,co,te,fa]=params, b=br*2.55, sat=Math.max(0,1+sa/100), cont=Math.max(.1,1+co/100), fade=Math.max(0,Math.min(.45,fa/100)), warm=te*.8;const block=Math.max(1,Math.floor(1048576/w));for(let y=0;y<h;y+=block){const image=c.getImageData(0,y,w,Math.min(block,h-y)),d=image.data;for(let i=0;i<d.length;i+=4){let r=d[i],g=d[i+1],bl=d[i+2],l=.2126*r+.7152*g+.0722*bl;r=(l+(r-l)*sat-128)*cont+128+b+warm;g=(l+(g-l)*sat-128)*cont+128+b+warm*.13;bl=(l+(bl-l)*sat-128)*cont+128+b-warm;d[i]=r*(1-fade)+128*fade;d[i+1]=g*(1-fade)+128*fade;d[i+2]=bl*(1-fade)+128*fade}c.putImageData(image,0,y)}}
+function colorize(c,w,h,params){if(params.every(v=>v===0))return;const [br,sa,co,te,fa]=params, b=br*2.55, sat=Math.max(0,1+sa/100), cont=Math.max(.1,1+co/100), fade=Math.max(0,Math.min(.45,fa/100)), warm=te*.8;const image=c.getImageData(0,0,w,h),d=image.data;for(let i=0;i<d.length;i+=4){let r=d[i],g=d[i+1],bl=d[i+2],l=.2126*r+.7152*g+.0722*bl;r=(l+(r-l)*sat-128)*cont+128+b+warm;g=(l+(g-l)*sat-128)*cont+128+b+warm*.13;bl=(l+(bl-l)*sat-128)*cont+128+b-warm;d[i]=r*(1-fade)+128*fade;d[i+1]=g*(1-fade)+128*fade;d[i+2]=bl*(1-fade)+128*fade}c.putImageData(image,0,0)}
 function renderFilters(){const list=$('filterList');if(list.children.length===filters.length){Array.from(list.children).forEach((b,i)=>{b.classList.toggle('selected',i===filterIndex);b.setAttribute('aria-pressed',String(i===filterIndex))});return}list.replaceChildren();filters.forEach((f,i)=>{const b=button('',()=>{filterIndex=i;renderFilters();redraw()},i===filterIndex),cv=document.createElement('canvas');cv.width=90;cv.height=65;cv.className='tile-art';const c=cv.getContext('2d',{willReadFrequently:true}),grad=c.createLinearGradient(0,0,0,65);grad.addColorStop(0,'#a8c5cf');grad.addColorStop(1,'#e8cf9c');c.fillStyle=grad;c.fillRect(0,0,90,65);c.fillStyle='#f9dfaa';c.beginPath();c.arc(67,16,9,0,7);c.fill();c.fillStyle='#627b61';c.beginPath();c.moveTo(0,48);c.lineTo(26,20);c.lineTo(53,48);c.lineTo(73,28);c.lineTo(90,46);c.lineTo(90,65);c.lineTo(0,65);c.fill();colorize(c,90,65,f.slice(1));b.append(cv);const label=document.createElement('span');label.textContent=f[0];b.append(label);b.setAttribute('aria-pressed',String(i===filterIndex));list.append(b)})}
 function renderAdjust(){const root=$('adjustments');root.replaceChildren();adjustDefs.forEach(([name,min,max],i)=>{const label=document.createElement('label');label.className='range';label.append(name);const o=document.createElement('output');o.textContent=adjustments[i];const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.value=adjustments[i];input.oninput=()=>{adjustments[i]=Number(input.value);o.textContent=input.value;redraw()};label.append(o,input);root.append(label)})}
 function dimensions(s){return !s?[0,0]:s===video?[video.videoWidth,video.videoHeight]:[s.naturalWidth,s.naturalHeight]}
-function centeredCrop(w,h,a,z=1){
- if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||!Number.isFinite(a)||a<=0)return null;
+function crop(s,a,z=typeof digitalZoom==='number'?digitalZoom:1){
+ const [w,h]=dimensions(s);if(!w||!h||!Number.isFinite(a)||a<=0)return null;
  z=Math.max(1,Number.isFinite(z)?z:1);const cw=Math.min(w,h*a)/z,ch=Math.min(h,w/a)/z;
  return [(w-cw)/2,(h-ch)/2,cw,ch];
 }
-function crop(s,a,z=typeof digitalZoom==='number'?digitalZoom:1){return centeredCrop(...dimensions(s),a,z)}
-function outputSize(c,maxSize=4096,maxPixels=Infinity){
- const scale=Math.min(1,maxSize/Math.max(c[2],c[3]),Math.sqrt(maxPixels/(c[2]*c[3])));
- return [Math.max(1,Math.round(c[2]*scale)),Math.max(1,Math.round(c[3]*scale))]
-}
+function outputSize(c,maxSize=4096){const scale=Math.min(1,maxSize/Math.max(c[2],c[3]));return [Math.max(1,Math.round(c[2]*scale)),Math.max(1,Math.round(c[3]*scale))]}
 function draw(target,s,maxSize,mirror,config={}){
- const c=config.crop??crop(s,config.aspect??aspect,config.zoom??(typeof digitalZoom==='number'?digitalZoom:1));if(!c)return false;
- const [w,h]=outputSize(c,maxSize,config.maxPixels??Infinity);if(target.width!==w)target.width=w;if(target.height!==h)target.height=h;
+ const c=crop(s,config.aspect??aspect,config.zoom??(typeof digitalZoom==='number'?digitalZoom:1));if(!c)return false;
+ const [w,h]=outputSize(c,maxSize);if(target.width!==w)target.width=w;if(target.height!==h)target.height=h;
  const t=target===preview?ctx:target.getContext('2d',{willReadFrequently:true});t.save();
  try{if(mirror){t.translate(w,0);t.scale(-1,1)}t.drawImage(s,...c,0,0,w,h)}finally{t.restore()}
  colorize(t,w,h,config.params??coefficients());return true;
 }
-let capturingPhoto=false,previewLimit=960,previewInterval=38,previewBusyCost=0,previewLastFrame=-1,previewRaf=0;
-function previewVisible(){return !document.hidden&&!$('cameraPage').hidden&&!$('result').open&&!capturingPhoto}
+let previewLimit=960,previewInterval=38,previewBusyCost=0,previewLastFrame=-1,previewRaf=0;
+function previewVisible(){return !document.hidden&&!$('cameraPage').hidden&&!$('result').open}
 function liveOriginal(){return source===video&&coefficients().every(v=>v===0)}
 function updatePreviewSurface(){
  const native=liveOriginal();video.classList.toggle('live-preview',native);preview.classList.toggle('native-hidden',native);
@@ -178,209 +174,33 @@ function unlockCapture(){
  for(const [el,was] of captureDisabled)el.disabled=was;captureDisabled=[];$('flip').disabled=source!==video;
  if(typeof syncZoom==='function')syncZoom();
 }
-// Still photography uses the active track, never uploads images, and never changes camera zoom.
-// Keep a compressed backup of the precise video frame in case the browser cannot return a still.
-const STILL_MAX_PIXELS=16000000,STILL_MAX_EDGE=8192,STILL_REQUEST_MAX_PIXELS=16000000;
-const stillSessions=new WeakMap();
-let captureAbort=null;
-function captureError(name,message){const e=Error(message);e.name=name;return e}
-function captureCancelled(){return captureError('AbortError','撮影を中止しました')}
-function assertCapture(signal){if(signal.aborted)throw captureCancelled()}
-function captureWithin(work,ms,signal,label){
- return new Promise((resolve,reject)=>{
-  if(signal.aborted){reject(captureCancelled());return}
-  let done=false,timer;
-  function finish(fn,value){if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',onAbort);fn(value)}
-  function onAbort(){finish(reject,captureCancelled())}
-  signal.addEventListener('abort',onAbort,{once:true});
-  timer=setTimeout(()=>finish(reject,captureError('TimeoutError',label+'に時間がかかっています')),ms);
-  try{Promise.resolve(work()).then(v=>finish(resolve,v),e=>finish(reject,e))}catch(e){finish(reject,e)}
- });
-}
-function getStillSession(track){
- if(!track||track.readyState!=='live'||typeof globalThis.ImageCapture!=='function')return null;
- let session=stillSessions.get(track);if(session)return session;
- try{
-  const camera=new globalThis.ImageCapture(track);
-  if(typeof camera.takePhoto!=='function')return null;
-  session={camera,caps:null,capsKey:null,defaultOnly:false,disabled:false};
-  stillSessions.set(track,session);return session;
- }catch{return null}
-}
-function stillResolutionSettings(caps){
- const width=Number(caps?.imageWidth?.max),height=Number(caps?.imageHeight?.max);
- if(!(width>0&&height>0&&Number.isFinite(width)&&Number.isFinite(height)))return {};
- const scale=Math.min(1,Math.sqrt(STILL_REQUEST_MAX_PIXELS/(width*height)),STILL_MAX_EDGE/Math.max(width,height));
- function fit(range,n){
-  const min=Math.max(1,Number(range.min)||1),max=Number(range.max),step=Number(range.step);
-  n=Math.max(min,Math.min(max,n));
-  if(Number.isFinite(step)&&step>0)n=min+Math.floor((n-min)/step+1e-7)*step;
-  return Math.max(1,Math.round(Math.min(max,n)));
- }
- const opts={imageWidth:fit(caps.imageWidth,width*scale),imageHeight:fit(caps.imageHeight,height*scale)};
- // If minimum sizes are very large, let the UA pick its own default instead.
- return opts.imageWidth*opts.imageHeight>STILL_REQUEST_MAX_PIXELS*1.01?{}:opts;
-}
-async function takeStill(track,session,config,signal){
- assertCapture(signal);
- const camera=session.camera,key=config.videoSize.join('x')+':'+String(track.getSettings?.().zoom??1);
- let options={};
- if(!session.defaultOnly&&typeof camera.getPhotoCapabilities==='function'){
-  if(session.capsKey!==key){
-   try{session.caps=await captureWithin(()=>camera.getPhotoCapabilities(),650,signal,'静止画の準備');session.capsKey=key}
-   catch(e){assertCapture(signal);session.caps=null;session.capsKey=key}
-  }
-  options=stillResolutionSettings(session.caps);if(session.caps?.fillLightMode?.includes('off'))options.fillLightMode='off';
- }
- assertCapture(signal);
- session.inFlight=true;
- try{
-  // Trigger at most one exposure for this shutter press; no retry after an ambiguous failure.
-  const blob=await captureWithin(()=>Object.keys(options).length?camera.takePhoto(options):camera.takePhoto(),6200,signal,'静止画の撮影');
-  if(!blob||!Number.isFinite(blob.size)||blob.size<=0||blob.size>64*1024*1024)throw Error('静止画データを取得できません');
-  return {blob,reason:null};
- }catch(e){
-  assertCapture(signal);
-  if(e?.name==='TimeoutError'){session.disabled=true;return {blob:null,reason:'応答なし',restart:true}}
-  if(e?.name==='NotSupportedError'&&!Object.keys(options).length)session.disabled=true;
-  if(Object.keys(options).length)session.defaultOnly=true;
-  return {blob:null,reason:'取得失敗'};
- }finally{session.inFlight=false}
-}
-function decodeStill(blob,signal){
- return new Promise((resolve,reject)=>{
-  if(signal.aborted){reject(captureCancelled());return}
-  let done=false,timer;const img=new Image(),url=URL.createObjectURL(blob);
-  function finish(error){
-   if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',onAbort);
-   img.onload=null;img.onerror=null;URL.revokeObjectURL(url);
-   if(error){img.removeAttribute?.('src');reject(error)}else resolve(img);
-  }
-  function onAbort(){finish(captureCancelled())}
-  signal.addEventListener('abort',onAbort,{once:true});
-  timer=setTimeout(()=>finish(captureError('TimeoutError','静止画の読み込みに時間がかかっています')),3500);
-  img.onerror=()=>finish(Error('静止画を読み込めません'));
-  img.onload=()=>{const [w,h]=dimensions(img);finish(w>0&&h>0&&w*h<=64000000?null:Error('画像サイズが大きすぎます'))};
-  img.src=url;
- });
-}
-function stillCrop(img,config){
- const [w,h]=dimensions(img),[vw,vh]=config.videoSize;
- if(!(w>0&&h>0&&vw>0&&vh>0))return null;
- const pv=vw/vh,photo=w/h;
- // HTMLImageElement applies EXIF orientation. Never guess a 90-degree rotation if it still disagrees.
- if((pv>1.05&&photo<.95)||(pv<.95&&photo>1.05))return null;
- // First approximate the video field of view within the photo, then apply the identical selected
- // ratio and residual digital zoom. Video stabilization / lens processing can still differ.
- const field=centeredCrop(w,h,pv,1);if(!field)return null;
- const next=centeredCrop(field[2],field[3],config.aspect,config.zoom);if(!next)return null;
- return [field[0]+next[0],field[1]+next[1],next[2],next[3]];
-}
-function freeCaptureCanvas(canvas){if(canvas){canvas.width=1;canvas.height=1}}
-async function encodeCaptureCanvas(canvas,signal,quality=.94){
- const width=canvas.width,height=canvas.height;
- try{
-  const blob=await captureWithin(()=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality)),6500,signal,'写真の保存');
-  if(!blob||!blob.size||blob.type!=='image/jpeg')throw Error('JPEG画像を保存できません');
-  return {blob,width,height};
- }finally{freeCaptureCanvas(canvas)}
-}
-async function frameCapture(original,config,signal,tag='従来方式',reason=''){
- const c=document.createElement('canvas');
- try{
-  assertCapture(signal);
-  if(!draw(c,original,4096,config.mirror,config))throw Error('カメラ映像が準備中です');
-  const result=await encodeCaptureCanvas(c,signal);
-  return {...result,tag,reason};
- }finally{freeCaptureCanvas(c)}
-}
-async function captureStillOrFrame(config,signal){
- const track=stream?.getVideoTracks()[0],session=getStillSession(track);
- if(!session||session.disabled)return frameCapture(video,config,signal,'従来方式',typeof globalThis.ImageCapture==='function'?'静止画API利用不可':'静止画API非対応');
- let backup=null,backupCanvas=document.createElement('canvas'),nativeResult=null,stillImage=null;
- try{
-  assertCapture(signal);
-  try{if(!draw(backupCanvas,video,4096,config.mirror,{...config,params:[0,0,0,0,0]})){freeCaptureCanvas(backupCanvas);backupCanvas=null}}
-  catch{freeCaptureCanvas(backupCanvas);backupCanvas=null}
-  status('静止画APIで撮影しています…');
-  // Start the still request before processing the fallback. Hold only compressed fallback bytes
-  // while decoding the native photo, to limit memory on a mobile browser.
-  const nativeTask=takeStill(track,session,config,signal).then(result=>({result}),error=>({error}));
-  if(backupCanvas){
-   try{colorize(backupCanvas.getContext('2d',{willReadFrequently:true}),backupCanvas.width,backupCanvas.height,config.params);backup=await encodeCaptureCanvas(backupCanvas,signal)}
-   catch(e){if(signal.aborted){await nativeTask;throw e}}
-   finally{freeCaptureCanvas(backupCanvas);backupCanvas=null}
-  }
-  const response=await nativeTask;assertCapture(signal);
-  nativeResult=response.error?{blob:null,reason:'取得失敗'}:response.result;
-  if(nativeResult.blob){
-   status('静止画を保存用に処理しています…');
-   try{
-    stillImage=await decodeStill(nativeResult.blob,signal);assertCapture(signal);
-    const inputSize=dimensions(stillImage),rect=stillCrop(stillImage,config);
-    nativeResult.inputSize=inputSize;
-    if(!rect){nativeResult.reason='向きが不一致'}
-    else if(backup&&outputSize(rect,STILL_MAX_EDGE,STILL_MAX_PIXELS).reduce((a,b)=>a*b,1)<backup.width*backup.height*.75){
-     // A browser can expose ImageCapture yet return a very small still. Don't replace a
-     // substantially higher-resolution frame with that smaller image.
-     nativeResult.reason='静止画の解像度不足';
-    }else{
-     const canvas=document.createElement('canvas');
-     try{
-      if(!draw(canvas,stillImage,STILL_MAX_EDGE,config.mirror,{...config,crop:rect,maxPixels:STILL_MAX_PIXELS}))throw Error('静止画を処理できません');
-      // Native imagery is re-encoded once after crop/filter, so original location metadata is not exported.
-      const result=await encodeCaptureCanvas(canvas,signal,.97);
-      return {...result,tag:'静止画API',inputSize};
-     }finally{freeCaptureCanvas(canvas)}
-    }
-   }catch(e){assertCapture(signal);nativeResult.reason=nativeResult.reason||'画像処理失敗'}
-   finally{if(stillImage){stillImage.removeAttribute?.('src');stillImage=null}}
-  }
-  assertCapture(signal);
-  if(!backup)throw Error('写真を取得できませんでした。もう一度撮影してください。');
-  // A timed-out native request may still be using the camera. Release that track and resume
-  // only after the confirmation screen is closed; don't start another native capture on it.
-  if(nativeResult.restart&&stream?.getVideoTracks()[0]===track)suspendCamera();
-  return {...backup,tag:'従来方式',reason:nativeResult.reason||'静止画API利用不可',attemptSize:nativeResult.inputSize};
- }finally{
-  freeCaptureCanvas(backupCanvas);
-  if(stillImage)stillImage.removeAttribute?.('src');
- }
-}
-function cancelCapture(){if(busy){++captureGeneration;captureAbort?.abort();$('countdown').hidden=true}}
+function cancelCapture(){if(busy){++captureGeneration;$('countdown').hidden=true}}
 function clearResult(){
  if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;resultFile=null;$('resultImage').removeAttribute('src');$('download').removeAttribute('href');$('captureInfo').textContent='';
 }
 $('shutter').onclick=async()=>{
  if(busy)return;if(!source){startCamera();return}
  const token=++captureGeneration,original=source,config={aspect,zoom:typeof digitalZoom==='number'?digitalZoom:1,params:coefficients(),mirror:source===video&&facing==='user'};
- const controller=new AbortController(),signal=controller.signal;captureAbort=controller;
  busy=true;lockCapture();
  try{
   const delay=original===video?timers[timerIndex]:0;
   for(let i=delay;i>0;i--){
-   if(token!==captureGeneration||source!==original)throw captureCancelled();
+   if(token!==captureGeneration||source!==original)throw Error('撮影を中止しました');
    $('countdown').hidden=false;$('countdown').textContent=i;await wait(1000);
   }
   $('countdown').hidden=true;
-  if(token!==captureGeneration||source!==original||!cameraPageVisible())throw captureCancelled();
-  // The selected ratio is locked, but use the video dimensions at exposure time.
-  config.videoSize=dimensions(original);
-  capturingPhoto=true;stopPreviewLoop();if(typeof sleepAI==='function')sleepAI();
-  const captured=original===video?await captureStillOrFrame(config,signal):await frameCapture(original,config,signal,'読み込み写真');
-  if(token!==captureGeneration||!cameraPageVisible())throw captureCancelled();
-  assertCapture(signal);
-  const {blob,width,height,tag,reason,inputSize,attemptSize}=captured;
+  if(token!==captureGeneration||source!==original||!cameraPageVisible())throw Error('撮影を中止しました');
+  const canvas=document.createElement('canvas');
+  if(!draw(canvas,original,4096,config.mirror,config))throw Error('カメラ映像が準備中です');
+  const width=canvas.width,height=canvas.height,blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.94));canvas.width=1;canvas.height=1;
+  if(token!==captureGeneration||!cameraPageVisible())throw Error('撮影を中止しました');
+  if(!blob)throw Error('画像を保存できません');
   clearResult();resultFile=new File([blob],'KumaPhoto-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jpg',{type:'image/jpeg'});
   resultURL=URL.createObjectURL(blob);$('resultImage').src=resultURL;$('download').href=resultURL;$('download').download=resultFile.name;
-  $('captureInfo').textContent=tag+(reason?'（'+reason+'）':'')+' ／ '+width+' × '+height+' px'+(inputSize?'（元 '+inputSize[0]+' × '+inputSize[1]+'）':attemptSize?'（API元 '+attemptSize[0]+' × '+attemptSize[1]+'）':'');
-  $('result').showModal();status('書き出し完了：'+width+' × '+height);
- }catch(e){status(e.message||'撮影できませんでした。もう一度お試しください。')}
- finally{
-  if(captureAbort===controller)captureAbort=null;
-  capturingPhoto=false;$('countdown').hidden=true;busy=false;unlockCapture();resumeCamera();
-  if(!$('result').open){redraw();if(typeof wakeAI==='function')wakeAI()}
- }
+  $('captureInfo').textContent='従来方式（安定版） ／ '+width+' × '+height+' px';
+  $('result').showModal();stopPreviewLoop();if(typeof sleepAI==='function')sleepAI();status('書き出し完了：'+width+' × '+height);
+ }catch(e){status(e.message)}
+ finally{$('countdown').hidden=true;busy=false;unlockCapture();resumeCamera();if(!$('result').open){redraw();if(typeof wakeAI==='function')wakeAI()}}
 };
 $('share').onclick=async()=>{if(!resultFile)return;try{if(navigator.canShare?.({files:[resultFile]})){await navigator.share({files:[resultFile]})}else{$('download').click();status('JPEGを保存して写真アプリへ取り込んでください。')}}catch(e){if(e.name!=='AbortError')status('共有できません。JPEG保存をお試しください。')}};$('closeResult').onclick=()=>$('result').close();$('result').addEventListener('close',()=>{clearResult();resumeCamera();redraw();if(typeof wakeAI==='function')wakeAI()});$('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();
 window.addEventListener('pagehide',()=>{cancelCapture();suspendCamera();stopPreviewLoop()});
