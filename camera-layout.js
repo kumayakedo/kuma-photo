@@ -10,17 +10,26 @@ const statusOriginal=status;status=function(s){statusOriginal(s);const normal=/^
 const previousSelect=selectScene;selectScene=function(sc){previousSelect(sc);syncCoach()};
 const beforeMode=setMode;setMode=function(s){beforeMode(s);if(s!==video)$('levelOverlay').hidden=true;syncCoach()};
 const beforeRefresh=refreshGuide;refreshGuide=function(){beforeRefresh();syncCoach()};
-$('sceneInfo').onclick=()=>{if(drawing){$('customGuide').click();syncCoach();return}if(activeScene)openSheet(sceneDialog);else openSettings()};
+$('sceneInfo').onclick=()=>{if(busy)return;if(drawing){$('customGuide').click();syncCoach();return}if(activeScene)openSheet(sceneDialog);else openSettings()};
 $('closeScene').onclick=()=>closeSheet(sceneDialog);
 const sceneReviewHandler=$('sceneReview').onclick;$('sceneReview').onclick=()=>{closeSheet(sceneDialog);sceneReviewHandler()};
 const sceneExampleHandler=$('sceneExample').onclick;$('sceneExample').onclick=()=>{closeSheet(sceneDialog);return sceneExampleHandler()};
-function openSettings(){closeSheet(filterDialog);openSheet(settingsDialog)}
-function openFilters(){closeSheet(settingsDialog);document.querySelector('[data-tab="filters"]').click();openSheet(filterDialog)}
+function openSettings(){if(busy)return;closeSheet(filterDialog);openSheet(settingsDialog)}
+function openFilters(){if(busy)return;closeSheet(settingsDialog);document.querySelector('[data-tab="filters"]').click();openSheet(filterDialog)}
 $('settingsQuick').onclick=openSettings;$('filterQuick').onclick=openFilters;$('closeSettings').onclick=()=>closeSheet(settingsDialog);$('closeFilter').onclick=()=>closeSheet(filterDialog);
-for(const id of ['customGuide','showCustom','import','backCamera','help']){const el=$(id),prior=el.onclick;el.onclick=(...args)=>{closeSheet(settingsDialog);const ret=prior?.(...args);syncCoach();return ret}}
-$('zoomMore').onclick=()=>openSheet(zoomDialog);$('closeZoom').onclick=()=>closeSheet(zoomDialog);
+for(const id of ['customGuide','showCustom','import','backCamera','help']){const el=$(id),prior=el.onclick;el.onclick=(...args)=>{if(busy)return;closeSheet(settingsDialog);const ret=prior?.(...args);syncCoach();return ret}}
+$('zoomMore').onclick=()=>{if(!busy)openSheet(zoomDialog)};$('closeZoom').onclick=()=>closeSheet(zoomDialog);
 // Auto-close the transient sheets when navigating away, without altering framing.
-const showPageBefore=showPage;showPage=function(page){if(page!=='cameraPage'){stopLevel();closeSheet(sceneDialog);closeSheet(settingsDialog);closeSheet(filterDialog);closeSheet(zoomDialog)}showPageBefore(page);if(page==='cameraPage'){syncCoach();startLevel();requestAnimationFrame(layout)}};
+const showPageBefore=showPage;
+showPage=function(page){
+ if(page!=='cameraPage'){
+  suspendCamera();stopPreviewLoop();sleepAI();stopLevel();
+  closeSheet(sceneDialog);closeSheet(settingsDialog);closeSheet(filterDialog);closeSheet(zoomDialog);closeSheet($('ratioDialog'));
+ }
+ showPageBefore(page);
+ if(page==='cameraPage'){syncCoach();startLevel();resumeCamera();redraw();wakeAI();requestAnimationFrame(layout)}
+ else if(page==='home'){checkShellUpdate();applyPendingShell()}
+};
 if('ResizeObserver' in window)new ResizeObserver(()=>{if(!cameraPage.hidden)layout()}).observe(stage);
 window.visualViewport?.addEventListener('resize',()=>{if(!cameraPage.hidden)layout()});
 syncCoach();
