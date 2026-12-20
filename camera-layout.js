@@ -10,7 +10,7 @@ const statusOriginal=status;status=function(s){statusOriginal(s);const normal=/^
 const previousSelect=selectScene;selectScene=function(sc){previousSelect(sc);syncCoach()};
 const beforeMode=setMode;setMode=function(s){beforeMode(s);if(s!==video)$('levelOverlay').hidden=true;syncCoach()};
 const beforeRefresh=refreshGuide;refreshGuide=function(){beforeRefresh();syncCoach()};
-$('sceneInfo').onclick=()=>{if(busy)return;if(drawing){$('customGuide').click();syncCoach();return}if(activeScene)openSheet(sceneDialog);else openSettings()};
+$('sceneInfo').onclick=()=>{if(busy)return;if(drawing){$('customGuide').click();syncCoach();return}if(activeScene){$('scenePosition').innerHTML=KumaPositions.render(activeScene.id);openSheet(sceneDialog);sceneDialog.scrollTop=0}else openSettings()};
 $('closeScene').onclick=()=>closeSheet(sceneDialog);
 const sceneReviewHandler=$('sceneReview').onclick;$('sceneReview').onclick=()=>{closeSheet(sceneDialog);sceneReviewHandler()};
 const sceneExampleHandler=$('sceneExample').onclick;$('sceneExample').onclick=()=>{closeSheet(sceneDialog);return sceneExampleHandler()};

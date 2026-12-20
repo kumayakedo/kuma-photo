@@ -60,3 +60,90 @@ const list=[
 ];
 return list.map(([id,cat,name,sub,b,model,lens,height,angle,steps,marks,bad])=>{let badTransform=cat==='カフェ'?'translate(-10 -20) scale(1.25)':id==='wide'?'translate(20 -10) scale(.68)':'translate(-15 -24) scale(1.34)';const base=bg[b];const guides=grid+outline(model.shape+marks.replace(/<g stroke="none">[\s\S]*?<\/g>/g,''))+marks.match(/<g stroke="none">[\s\S]*?<\/g>/g)?.join('');const make=(ng=false)=>`<svg viewBox="0 0 100 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name}の${ng?'避けたい構図':'構図見本'}">${base}${ng?group(model.art,badTransform):model.art}${grid}${ng?'':outline(model.shape)}</svg>`;return {id,cat,name,sub,lens,height,angle,steps,bad,guides,frameGrid:grid,frameArt:guides.slice(grid.length),outlineArt:outline(model.shape),markArt:outline(marks.replace(/<g stroke="none">[\s\S]*?<\/g>/g,''))+(marks.match(/<g stroke="none">[\s\S]*?<\/g>/g)||[]).join(''),make};});
 })();
+
+// Shooting-position lessons: deliberately independent of the camera/AI pipeline.
+// Coordinates are schematic, never measurements of the user's actual position.
+const KumaPositions=(()=>{
+ const profiles={
+ full:{kind:'person',height:'腰〜おへそ',distance:'2〜3mから調整',angle:'ほぼ水平',cy:94,ty:94,pose:'正面〜少し斜め。片足を軽く前へ。',check:'地面すれすれから見上げず、スマホを腰の高さまで上げる。',people:[[160,57,180]]},
+ sit:{kind:'sit',height:'座った人の胸〜腰',distance:'1.5〜2.5mから調整',angle:'ほぼ水平・足の方向に少し斜め',cy:100,ty:100,pose:'体と足を斜め前へ。顔は撮影者へ。',check:'立ったまま真上から撮らず、しゃがんで座った人の高さに合わせる。',people:[[174,57,205]],camX:140},
+ wide:{kind:'person',height:'腰〜おへそ',distance:'2〜3mから調整',angle:'水平〜わずかに上向き',cy:99,ty:87,pose:'2人は横並びで近づく。背景の中央付近に。',check:'0.5×で画面端に寄ると歪みやすい。2人が中央寄りになるように。',people:[[142,58,180],[180,58,180]],background:true,wide:true},
+ park:{kind:'person',height:'腰の高さ',distance:'3〜5mから調整',angle:'ほぼ水平',cy:96,ty:96,pose:'建物の前で中央より少し右に立つ。',check:'建物の垂直線が傾くときは、上を向くより一歩後ろへ。',people:[[172,58,180]],background:true},
+ upper:{kind:'person',height:'胸〜目線',distance:'1〜2mから調整（2×なら離れる）',angle:'ほぼ水平',cy:62,ty:62,pose:'肩を少し斜めに。小物は胸の近く。',check:'顔の近くにカメラを寄せすぎず、下からあおらない。',people:[[160,57,160]]},
+ back:{kind:'person',height:'腰〜胸',distance:'2〜3mから調整',angle:'ほぼ水平',cy:83,ty:83,pose:'撮影者に背を向け、右前方へゆっくり歩く。',check:'後ろ姿の右側に進む先の余白を残す。斜め後ろからでもOK。',people:[[129,60,45]],walk:true},
+ drink:{kind:'table',height:'机より30〜50cm上を目安に',distance:'手前のカップから40〜80cm目安',angle:'斜め下 約45°',cy:65,ty:108,pose:'カップを奥左と手前右にずらして置く。',check:'横一列に置かず、奥のカップが隠れない位置へ。',objects:[[120,50,'cup'],[203,91,'cup']]},
+ triangle:{kind:'table',height:'机より30〜50cm上を目安に',distance:'手前の皿から40〜80cm目安',angle:'斜め下 約45°',cy:65,ty:108,pose:'奥に飲み物、手前にスイーツ2つ。',check:'3つの中心が三角形になるように並べる。',objects:[[160,43,'cup'],[112,90,'cake'],[208,90,'cake']],connect:true},
+ diagonal:{kind:'table',height:'机より30〜50cm上を目安に',distance:'手前の皿から40〜80cm目安',angle:'斜め下 約45°',cy:65,ty:108,pose:'手前左にケーキ、奥右にドリンク。',check:'主役の皿が切れたり、ドリンクで隠れたりしないように。',objects:[[111,91,'cake'],[207,44,'cup']],connect:true},
+ plush:{kind:'plush',height:'ぬいの目線',distance:'30〜80cmから調整',angle:'ほぼ水平',cy:91,ty:91,pose:'ぬいの顔をカメラへ。後ろに背景の余白。',check:'上から撮ると地面や机ばかり写る。ぬいの目線までスマホを下げる。',objects:[[160,62,'bear']]},
+ wideSolo:{kind:'person',height:'腰の高さ',distance:'2〜4mから調整',angle:'水平〜わずかに上向き',cy:99,ty:87,pose:'人物は中央、背景を広く見せる。',check:'極端に低い位置や画面端を避ける。歪みが強ければ1×へ。',people:[[160,60,180]],background:true,wide:true},
+ gate:{kind:'person',height:'腰の高さ',distance:'3〜5m以上を目安に調整',angle:'なるべく水平',cy:96,ty:96,pose:'シンボルの中心線に合わせて立つ。',check:'建物の頂点が切れるなら、スマホを大きく傾けず後ろへ移動。',people:[[160,65,180]],background:true,gate:true},
+ streetSide:{kind:'person',height:'腰〜おへそ',distance:'2〜3mから調整',angle:'ほぼ水平',cy:94,ty:94,pose:'体・顔を右へ向け、片足を前に。',check:'人物の正面ではなく側面から撮る。右側に視線の先を残す。',people:[[112,58,90]],walk:true},
+ couple:{kind:'person',height:'腰の高さ',distance:'2.5〜4mから調整',angle:'ほぼ水平',cy:96,ty:96,pose:'2人の肩を近づけ、身長差はそのまま。',check:'片方だけに寄らず、2人の中央の正面に立つ。',people:[[139,57,180],[181,57,180]]},
+ singleDrink:{kind:'table',height:'机より30〜50cm上を目安に',distance:'カップから40〜80cm目安',angle:'斜め下 約45°',cy:65,ty:108,pose:'カップは右手前。左側に机と光の余白。',check:'カップを中心にしすぎず、窓からの光を横から入れる。',objects:[[205,86,'cup']],light:true},
+ topCafe:{kind:'table',height:'皿の真上・机より40〜80cm目安',distance:'皿全体が入る高さに調整',angle:'真下 約90°',cy:38,ty:112,pose:'皿を奥左・手前右の対角に置く。',check:'スマホの背面と机を平行に。自分の影が入らない位置から腕を伸ばす。',objects:[[117,48,'cake'],[205,91,'cake']],overhead:true,connect:true}
+ };
+ const svg=(body,label)=>`<svg viewBox="0 0 320 174" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+ const path=(d,extra='')=>`<path d="${d}" ${extra}/>`;
+ const line=(x,y,X,Y,extra='')=>`<path d="M${x} ${y}L${X} ${Y}" ${extra}/>`;
+ const circle=(x,y,r,extra='')=>`<circle cx="${x}" cy="${y}" r="${r}" ${extra}/>`;
+ const rect=(x,y,w,h,r=4,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${extra}/>`;
+ const text=(x,y,s,extra='')=>`<text x="${x}" y="${y}" text-anchor="middle" ${extra}>${s}</text>`;
+ const group=(s,t='')=>`<g ${t}>${s}</g>`;
+ const arrow=(x,y,X,Y,cls='pos-axis')=>{const a=Math.atan2(Y-y,X-x),h=6;return line(x,y,X,Y,`class="${cls}"`)+path(`M${X-h*Math.cos(a-.55)} ${Y-h*Math.sin(a-.55)}L${X} ${Y}L${X-h*Math.cos(a+.55)} ${Y-h*Math.sin(a+.55)}`,`class="${cls}"`)};
+ function personSide(x,y,seat=false,subject=true,camY=94,overhead=false,phoneX=92){
+  const c=subject?'pos-subject':'pos-shooter';
+  const headY=seat?72:(!subject&&camY>81?60:36),shoulder=headY+17,hip=seat?113:(!subject&&camY>81?112:94);
+  let limbs;
+  if(subject&&seat)limbs=path(`M${x} ${shoulder}L${x} 113L${x-25} 113L${x-25} 149H${x-36}M${x} 90L${x-16} 108L${x-28} 103`);
+  else if(subject)limbs=path(`M${x} ${shoulder}V94L${x-8} 149H${x-17}M${x} 94L${x+8} 149H${x+17}M${x} ${shoulder+5}L${x-15} 89M${x} ${shoulder+5}L${x+13} 89`);
+  else {const cx=phoneX;limbs=path(`M${x} ${shoulder}L${x-4} ${hip}L${x-17} 149H${x-25}M${x-4} ${hip}L${x+16} 149H${x+25}M${x} ${shoulder+2}L${overhead?130:x+19} ${overhead?49:camY+14}L${cx-5} ${camY+3}`);}
+  return group(circle(x,headY,11)+limbs,`class="${c}"`);
+ }
+ function side(d){
+  const x=245,table=d.kind==='table',plush=d.kind==='plush',seat=d.kind==='sit',over=d.overhead;
+  let body=line(17,150,303,150,'class="pos-floor"');
+  if(table||plush)body+=group(path(`M188 ${plush?118:114}H299M201 ${plush?118:114}V150M287 ${plush?118:114}V150`),'class="pos-furniture"');
+  if(seat)body+=group(path('M236 95V117H266M264 117V150M236 117V150'),'class="pos-furniture"');
+  if(table){body+=group(rect(244,101,18,13,2)+path('M262 104Q273 103 270 109Q267 113 262 111')+path('M211 113H239L235 105H217Z'),'class="pos-subject"');}
+  else if(plush){body+=group(circle(235,79,6)+circle(255,79,6)+circle(245,89,13)+circle(245,107,10)+circle(235,115,5)+circle(255,115,5)+circle(241,88,1)+circle(249,88,1),'class="pos-subject"');}
+  else {if(d.people?.length===2)body+=group(personSide(267,0,false,true),'opacity=".36"');body+=personSide(x,0,seat,true);}
+  const cx=over?226:table?192:92,cy=d.cy;
+  body+=personSide(over?140:table?145:48,0,false,false,d.cy,over,cx);
+  // A small phone in side profile, rotated according to the optical axis.
+  const tx=over?226:x,ty=d.ty;
+  const axisAngle=Math.atan2(ty-cy,tx-cx)*180/Math.PI;
+  body+=group(rect(-4,-12,8,24,2)+circle(1,-7,1.1),`class="pos-phone" transform="translate(${cx} ${cy}) rotate(${axisAngle})"`);
+  body+=arrow(cx+(over?0:9),cy+(over?10:0),tx,ty,'pos-axis');
+  if(table&&!over)body+=line(cx+7,cy,tx,cy,'class="pos-dash"');
+  if(!over&&!table)body+=line(cx+4,cy,cx+4,149,'class="pos-dash"');
+  body+=text(over?140:table?145:48,16,'撮影者','class="pos-label"')+text(table?253:245,16,table?'料理・小物':plush?'ぬい':seat?'座った人':d.people?.length===2?'2人':'被写体','class="pos-label"');
+  if(over)body+=text(260,67,'真下','class="pos-note"');
+  else if(table)body+=text(236,58,'約45°','class="pos-note"');
+  else body+=text(166,cy-11,d.ty===d.cy?'ほぼ水平':'少し上向き','class="pos-note"');
+  if(!over)body+=line(cx,160,245,160,'class="pos-dash"')+line(cx,156,cx,164,'class="pos-dash"')+line(245,156,245,164,'class="pos-dash"')+text(168,171,'距離の目安は下の説明へ','class="pos-small"');
+  else body+=text(223,166,'机とスマホを平行に','class="pos-small"');
+  return svg(body,'横から見た撮影位置。'+d.height+'、'+d.angle);
+ }
+ function topPerson(x,y,rot){return group(`<ellipse cx="0" cy="0" rx="18" ry="10"/><circle cx="0" cy="0" r="8"/><path d="M-4 -7L0 -13L4 -7" class="pos-face"/>`,`class="pos-subject" transform="translate(${x} ${y}) rotate(${rot})"`);}
+ function topObject(x,y,kind){if(kind==='cup')return group(circle(x,y,10)+circle(x,y,6)+path(`M${x+10} ${y-4}q10 4 0 8`),'class="pos-subject"');if(kind==='bear')return group(circle(x-9,y-9,6)+circle(x+9,y-9,6)+circle(x,y,13)+circle(x-4,y,1)+circle(x+4,y,1),'class="pos-subject"');return group(circle(x,y,17)+path(`M${x-7} ${y+6}L${x+9} ${y+6}L${x} ${y-9}Z`),'class="pos-subject"');}
+ function top(d){
+  const camX=d.camX||160,camY=d.overhead?69:126;
+  let b='';
+  if(d.background)b+=group(rect(54,20,212,13,3)+text(160,29,d.gate?'建物の中心':'背景・景色','class="pos-small"'),'class="pos-background"');
+  if(d.kind==='table')b+=rect(65,20,190,98,8,'class="pos-table"');
+  if(!d.overhead){const w=d.wide?118:83;b+=path(`M${camX} ${camY}L${160-w} 27L${160+w} 27Z`,'class="pos-cone"')+arrow(camX,camY-3,160,40,'pos-axis');}
+  if(d.connect&&d.objects){let coords=d.objects.map(a=>a.slice(0,2).join(' '));b+=path('M'+coords.join('L')+(coords.length===3?'Z':''),'class="pos-dash"');}
+  if(d.people)for(const a of d.people)b+=topPerson(...a);
+  if(d.objects)for(const a of d.objects)b+=topObject(...a);
+  if(d.walk)b+=arrow(d.people[0][0]+19,d.people[0][1],244,d.people[0][1]-(d===profiles.back?20:0),'pos-axis')+text(230,82,d===profiles.back?'進む方向':'視線の先','class="pos-note"');
+  if(d.light)b+=arrow(35,75,82,75,'pos-axis')+text(35,64,'窓の光','class="pos-small"');
+  if(d.overhead){b+=group(rect(151,59,18,22,3)+circle(155,64,2),'class="pos-phone"')+line(160,91,160,135,'class="pos-dash"')+text(235,103,'真上に構える','class="pos-small"');}
+  else b+=group(rect(camX-10,camY-4,20,8,2)+circle(camX-6,camY-1,1.2),'class="pos-phone"');
+  const px=d.overhead?160:camX;
+  b+=group(`<ellipse cx="${px}" cy="146" rx="19" ry="9"/>`+circle(px,146,8),'class="pos-shooter"')+text(px,168,'撮影者','class="pos-label"');
+  if(d.people&&!d.walk)b+=text(160,88,d.people.length===2?'2人は中央寄り':'被写体','class="pos-small"');
+  return svg(b,'真上から見た立ち位置。'+d.pose);
+ }
+ function render(id){const d=profiles[id];if(!d)return '';return `<section class="position-guide" aria-label="撮影者と被写体の位置関係"><h3>どこに立って、どう構える？</h3><p class="position-intro">ガイドに合わせる前に、カメラの高さと向きを確認。</p><div class="position-diagrams"><figure><figcaption>横から見た位置・高さ</figcaption>${side(d)}<div class="position-detail"><span>高さ：${d.height}</span><span>角度：${d.angle}</span><span>距離：${d.distance}</span></div></figure><figure><figcaption>真上から見た位置・向き</figcaption>${top(d)}<div class="position-detail"><span>${d.pose}</span></div><div class="position-legend"><i></i>撮影者 <i></i>被写体 <i></i>スマホ <i></i>向き・視線</div></figure></div><div class="position-check"><strong>ガイドが合っていても確認</strong><p>${d.check}</p></div><p class="position-foot">図と距離は目安です（縮尺は一定ではありません）。実際の体格・レンズ倍率・背景に合わせて調整してください。AIのOKはカメラの高さ・距離を保証するものではありません。</p></section>`;}
+ return Object.freeze({render});
+})();
