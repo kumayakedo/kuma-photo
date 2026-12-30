@@ -1,7 +1,7 @@
 'use strict';
 // Atomically cache each immutable app shell. Keep the local AI model cache across shell updates.
-const CACHE='kuma-photo-v13-position1',AI_CACHE='kuma-photo-ai-assets-mediapipe-0.10.21';
-const FILES=['./index.html','./style.css?v=13','./app.js?v=13','./scenes.js?v=13','./smart.js?v=13','./framing.js?v=13','./guide-modes.js?v=13','./camera-layout.js?v=13','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='kuma-photo-v14-person-box1',AI_CACHE='kuma-photo-ai-assets-mediapipe-0.10.21';
+const FILES=['./index.html','./style.css?v=14','./app.js?v=14','./scenes.js?v=14','./smart.js?v=14','./framing.js?v=14','./guide-modes.js?v=14','./camera-layout.js?v=14','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const base=new URL('./',self.location.href),index=new URL('index.html',base).href,assets=new URL('ai-assets/',base).pathname;
 const shellURLs=new Set(FILES.map(f=>new URL(f,base).href));
 self.addEventListener('install',e=>e.waitUntil((async()=>{

@@ -1,6 +1,9 @@
 'use strict';
 // Outline, position markers and AI all derive from the same scene anchors.
 let guideMode='both';
+// Shape is a display preference; visibility modes and AI targets remain independent.
+let personGuideShape=load('kuma-person-guide-shape','box')==='outline'?'outline':'box';
+const shapeButtons=[...document.querySelectorAll('[data-guide-shape]')];
 const guideButtons=[...document.querySelectorAll('[data-guide-mode]')];
 const anchors={
  full:{people:[[50,21,.76]]},sit:{seated:true,people:[{x:50,top:10,bottom:96,eyes:21,shoulder:20,feetX:35}]},
@@ -18,6 +21,25 @@ function anchorFor(sc){
  return {...a,people,top:Math.min(...people.map(p=>p.top)),bottom:a.upper?null:Math.max(...people.map(p=>p.bottom)),cx:mean(people.map(p=>p.x))};
 }
 function framePoint(x,y){const [sx,sy]=frameScale();return [50+(x-50)*sx,50+(y-50)*sy]}
+// An intentionally roomy target, not a trace of a particular body shape.
+// Two people share one box, allowing natural poses and modest differences in height.
+function personFrame(sc){
+ const a=anchorFor(sc);if(!a)return '';
+ let left,right;
+ if(a.seated){left=13;right=82}
+ else{
+  const bounds=a.people.map(p=>{
+   const half=p.shoulder*.86+2,center=p.x+(a.side?p.shoulder*.18:0);
+   return [center-half,center+half];
+  });
+  left=Math.min(...bounds.map(b=>b[0]));right=Math.max(...bounds.map(b=>b[1]));
+ }
+ const [x1,y1]=framePoint(left,a.top-1.5),[x2,y2]=framePoint(right,a.bottom===null?100:a.bottom+1.5);
+ const x=Math.max(1.5,x1),y=Math.max(1.5,y1),r=Math.min(98.5,x2),b=a.upper?98.5:Math.min(98.5,y2);
+ const w=r-x,h=b-y,ry=Math.min(1.8,h/5,w*aspect/5),rx=ry/aspect;
+ if(!(w>0&&h>0))return '';
+ return `<rect class="person-guide-box" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${ry}" fill="none" stroke="#ffefba" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+}
 function markLabel(x,y,label){
  const w=Math.max(14,label.length*3.1+4);x=Math.max(w/2+1,Math.min(99-w/2,x));y=Math.max(4,Math.min(96,y));
  return `<g><rect x="${x-w/2}" y="${y-3}" width="${w}" height="6" rx="1.5" fill="#151813" fill-opacity=".9"/><text x="${x}" y="${y+1.1}" text-anchor="middle" font-size="3.3" font-family="system-ui,sans-serif" fill="#fff">${label}</text></g>`;
@@ -50,11 +72,16 @@ for(const sc of KumaScenes){
 framedSceneGuide=function(sc){
  if(guideMode==='off')return '';
  const [sx,sy]=frameScale(),transform=art=>`<g transform="translate(50 50) scale(${sx} ${sy}) translate(-50 -50)">${art}</g>`;
- let art='';if(guideMode==='outline'||guideMode==='both')art+=transform(sc.outlineArt);
+ let art='';if(guideMode==='outline'||guideMode==='both')art+=(anchors[sc.id]&&personGuideShape==='box')?personFrame(sc):transform(sc.outlineArt);
  if(guideMode==='marks'||guideMode==='both')art+=anchors[sc.id]?personMarks(sc):transform(sc.markArt);return art;
 };
 function updateGuideMode(){
  const scene=activeScene&&guideIndex===sceneIndexes.get(activeScene.id);$('guideModes').hidden=!activeScene;
+ const isBox=activeScene&&anchors[activeScene.id]&&personGuideShape==='box';
+ for(const b of shapeButtons){const on=b.dataset.guideShape===personGuideShape;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))}
+ const shapeButton=guideButtons.find(b=>b.dataset.guideMode==='outline');
+ shapeButton.textContent=isBox?'枠':'輪郭';
+ shapeButton.setAttribute('aria-label',isBox?'四角い枠のみ':'輪郭ガイドのみ');
  guideButtons.forEach(b=>{const on=scene&&b.dataset.guideMode===guideMode;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))});
  $('showCustom').textContent=guideIndex===guides.indexOf(custom)?'自作ガイドを非表示':'自作ガイドを表示';
 }
@@ -64,6 +91,11 @@ function chooseMode(mode){
  if(!activeScene||busy)return;guideMode=mode;sceneVisible=mode!=='off';guideIndex=sceneIndexes.get(activeScene.id);drawing=false;firstPoint=null;view.classList.remove('drawing');$('customGuide').textContent='自作ガイド（線を追加）';refreshGuide();changeGuideAI();
 }
 for(const b of guideButtons)b.onclick=()=>chooseMode(b.dataset.guideMode);
+for(const b of shapeButtons)b.onclick=()=>{
+ if(busy)return;
+ const next=b.dataset.guideShape;if(next!=='box'&&next!=='outline')return;
+ personGuideShape=next;save('kuma-person-guide-shape',next);refreshGuide();
+};
 const selectWithSensors=selectScene;selectScene=function(sc){
  if(busy)return;guideMode='both';selectWithSensors(sc);if(sc)$('sceneQuick').textContent=sc.steps[0][0]+' / '+sc.steps[1][0];$('voiceCamera').textContent=sc?'声かけ：'+sc.voice:'';updateGuideMode();
 };
